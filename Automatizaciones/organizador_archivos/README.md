@@ -1,4 +1,4 @@
-# organizador_archivos
+# Organizador_archivos
 
 Clasifica los archivos de una carpeta en `imagenes`, `documentos`, `videos`, `comprimidos` y `otros`.
 
