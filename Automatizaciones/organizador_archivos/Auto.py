@@ -44,6 +44,7 @@ def cargar_extensiones(config: Path | None) -> dict[str, str]:
 
     extensiones = {}
     for categoria, lista in categorias.items():
+        # Evita rutas como "../fuera" en el nombre de la categoría
         if categoria in ("", ".", "..") or Path(categoria).name != categoria:
             raise ValueError(f"nombre de categoría no válido: {categoria!r}")
         if not isinstance(lista, list) or not all(isinstance(e, str) for e in lista):
@@ -91,11 +92,24 @@ def leer_log(carpeta: Path) -> list[dict]:
     return json.loads(log.read_text(encoding="utf-8"))
 
 
+def ocultar(ruta: Path) -> None:
+    """En Windows el punto inicial no oculta: hay que marcar el atributo."""
+    if sys.platform == "win32":
+        import ctypes  # solo se necesita en Windows
+        atributo_oculto = 0x02
+        ctypes.windll.kernel32.SetFileAttributesW(str(ruta), atributo_oculto)
+
+
 def guardar_log(carpeta: Path, historial: list[dict]) -> None:
     """Escribe en un temporal y reemplaza, para no dejar el log a medias."""
+    log = carpeta / NOMBRE_LOG
+    if not historial:
+        log.unlink(missing_ok=True)  # nada que deshacer: no dejar rastro
+        return
     temporal = carpeta / ".organizador_log.tmp"
     temporal.write_text(json.dumps(historial, indent=2, ensure_ascii=False), encoding="utf-8")
-    temporal.replace(carpeta / NOMBRE_LOG)
+    temporal.replace(log)
+    ocultar(log)  # el reemplazo crea un archivo nuevo: se oculta cada vez
 
 
 def carpetas_faltantes(carpeta: Path, destino: Path) -> list[str]:
