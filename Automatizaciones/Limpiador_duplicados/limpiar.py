@@ -55,7 +55,7 @@ def buscar_duplicados(archivos, errores:list[str]) -> list[tuple[int,str,list[Pa
     for ruta , tamano in archivos:
         por_tamano[tamano].append(ruta)
     grupos=[]
-    for tamano, ruta in por_tamano.items():
+    for tamano, rutas in por_tamano.items():
         if len(ruta)<2:
             continue #tamaño único : imposible que tenga duplicado 
         por_hash = defaultdict(list)
