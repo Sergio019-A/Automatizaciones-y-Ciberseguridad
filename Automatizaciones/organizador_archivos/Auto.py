@@ -64,11 +64,19 @@ def listar_archivos(carpeta: Path, excluir: set[Path]) -> list[Path]:
         and ruta.suffix.lower() not in TEMPORALES
         and ruta.resolve() not in excluir
     )
-
+def nombre_carpeta_libre(carpeta: Path, nombre: str) -> str:
+    """Evita usar como categoría un archivo o un enlace que ya existe."""
+    candidata, numero = nombre, 1
+    while (carpeta / candidata).is_symlink() or (carpeta / candidata).is_file():
+        candidata = f"{nombre} ({numero})"
+        numero += 1
+    return candidata
 
 def carpeta_destino(archivo: Path, extensiones: dict, por_fecha: bool) -> Path:
     """Calcula la subcarpeta (relativa) que le corresponde a un archivo."""
-    destino = Path(extensiones.get(archivo.suffix.lower(), "otros"))
+    categoria = extensiones.get(archivo.suffix.lower(), "otros")
+    destino = Path(nombre_carpeta_libre(archivo.parent, categoria))
+    
     if por_fecha:
         fecha = datetime.fromtimestamp(archivo.stat().st_mtime)
         destino /= fecha.strftime("%Y-%m")
@@ -144,7 +152,7 @@ def organizar(carpeta: Path, extensiones: dict, por_fecha: bool,
                 historial.append(ejecucion)
             guardar_log(carpeta, historial)
             try:
-                shutil.move(archivo, destino)
+                archivo.rename(destino)
             except OSError:
                 ejecucion["movimientos"].pop()
                 guardar_log(carpeta, historial)
@@ -180,7 +188,7 @@ def restaurar(carpeta: Path, movimiento: dict, simular: bool) -> None:
     prefijo = "[SIMULACIÓN] " if simular else ""
     print(f"{prefijo}{movimiento['destino']} -> {original.name}")
     if not simular:
-        shutil.move(actual, original)
+        actual.rename(original)
 
 
 def borrar_vacias(carpeta: Path, creadas: list[str]) -> None:
@@ -205,7 +213,7 @@ def deshacer(carpeta: Path, simular: bool) -> int:
     for movimiento in reversed(ejecucion["movimientos"]):
         try:
             restaurar(carpeta, movimiento, simular)
-        except OSError as error:
+        except (OSError,ValueError) as error:
             pendientes.insert(0, movimiento)
             print(f"Error: {error}", file=sys.stderr)
 
