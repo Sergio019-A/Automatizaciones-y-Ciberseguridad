@@ -1,6 +1,5 @@
-#!/usr/bin/env python3
 """
-Escáner de puertos con detección básica de servicios.
+Escaner de puertos con deteccion basica de servicios.
 """
 
 import argparse
