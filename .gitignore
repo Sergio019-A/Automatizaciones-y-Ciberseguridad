@@ -20,17 +20,17 @@ venv/
 logs/
 .organizador_log.json
 .organizador_log.tmp
+log_renombrado_*
+*_cuarentena/
+
+# Salidas de backup_automatico (por si el destino cae dentro del repo)
+*.parcial
+backup_*.tar.gz
+backup_*.zip
+backup_*.sha256
 
 # Editores y sistema operativo
 .vscode/
 .idea/
 .DS_Store
 Thumbs.db
-.env
-.env.*
-!.env.example
-__pycache__/
-*.pyc
-.venv/
-log_renombrado_*
-*_cuarentena/

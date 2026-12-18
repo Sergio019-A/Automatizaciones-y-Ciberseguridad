@@ -1,0 +1,2 @@
+# Única dependencia externa: lectura del archivo .env
+python-dotenv>=1.0
