@@ -47,4 +47,35 @@ def tiene_secuencia(texto: str , minimo: int = 4)-> bool:
 
 def tiene_repeticion(texto: str) -> bool:
     """Detecta 'aaa' o bloques seguidos como 'abcabc'""" 
-    
+    return bool(re.search(r"(.)\1\1|(.{2,})\2", texto))
+
+def estimar_bits(texto:str) -> float:
+    """Entropia, teorica, penalizada cuando hay patrones previsibles."""
+    if not texto:
+        return 0.0
+    bits_por_caracter = math.log2(tamano_alfabeto(texto))
+    bits = len(texto) * bits_por_caracter
+    if palabra_comun(texto):
+        return min(bits, 15.0)
+    reducido = re.sub(r"(.+?)\1+",r"\1", texto)
+    bits= len(reducido)*bits_por_caracter
+    if tiene_secuencia(texto):
+        bits *= 0.6
+    return bits
+
+def recomendar(texto: str) -> list[str]:
+    """Genera consejos concretos, sin repetir la contraseña"""
+    reglas = [
+        (len(texto) < 14, "Usa al menos 14 caracteres, o una passphrase de 5-6 palabras."),
+        (palabra_comun(texto), "Se basa en una palabra muy comun ; cambiarle letras no basta"),
+        (tiene_secuencia(texto), "Evita secuencias como 1234, abcd o qwerty"),
+        (tiene_repeticion(texto), "Evita caracteres o bloques repetidos.")
+        (bool(re.search(r"(19|20)\d\d", texto)),"Evita años y fechas")
+    ]    
+    return [mensaje  for falla, mensaje in reglas if falla]
+
+def evaluar(texto: str) -> Resultado:
+    """Devuelve entropia estimada, puntacion y recomendaciones"""
+    bits = estimar_bits(texto)
+    puntacion= sum(bits >= umbral for umbral in (28, 40, 60, 80))
+    return Resultado(bits, puntacion, recomendar(texto))
