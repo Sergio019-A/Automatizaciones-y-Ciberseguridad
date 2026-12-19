@@ -60,11 +60,7 @@ class Config:
     formato: str
     prefijo: str
     ruta_log: Path
-
-
-# ---------------------------------------------------------------------------
 # Utilidades pequeñas
-# ---------------------------------------------------------------------------
 def leer_lista_env(nombre: str) -> list[str]:
     """Lee una variable de entorno 'a,b,c' y la devuelve como lista limpia."""
     valor = os.getenv(nombre, "")
@@ -83,11 +79,7 @@ def formatear_tamano(num_bytes: float) -> str:
 def nombre_backup(prefijo: str, formato: str, momento: datetime) -> str:
     """Ej.: backup_2026-12-18_14-30-05.tar.gz (se ordena bien alfabéticamente)."""
     return f"{prefijo}_{momento:%Y-%m-%d_%H-%M-%S}.{formato}"
-
-
-# ---------------------------------------------------------------------------
 # Argumentos y configuración
-# ---------------------------------------------------------------------------
 def parsear_argumentos(argv: list[str] | None = None) -> argparse.Namespace:
     """Define las opciones de línea de comandos.
 
@@ -120,7 +112,6 @@ def parsear_argumentos(argv: list[str] | None = None) -> argparse.Namespace:
                         help=f"Archivo de log (env: BACKUP_LOG, por defecto <destino>/{NOMBRE_LOG}).")
     return parser.parse_args(argv)
 
-
 def resolver_mantener(valor_cli: int | None) -> int:
     """Prioridad: línea de comandos > .env > valor por defecto."""
     if valor_cli is not None:
@@ -136,7 +127,6 @@ def resolver_mantener(valor_cli: int | None) -> int:
         raise BackupError("--mantener debe ser 1 o más.")
     return valor
 
-
 def validar_origen(texto: str) -> Path:
     """Comprueba que el origen exista, sea carpeta y se pueda leer."""
     ruta = Path(texto).expanduser().resolve()
@@ -147,7 +137,6 @@ def validar_origen(texto: str) -> Path:
     if not os.access(ruta, os.R_OK | os.X_OK):
         raise BackupError(f"Sin permiso de lectura en el origen: {ruta}")
     return ruta
-
 
 def validar_destino(texto: str, origenes: list[Path]) -> Path:
     """Prepara la carpeta de destino y evita que quede dentro de un origen."""
@@ -166,7 +155,6 @@ def validar_destino(texto: str, origenes: list[Path]) -> Path:
     if not os.access(ruta, os.W_OK | os.X_OK):
         raise BackupError(f"Sin permiso de escritura en el destino: {ruta}")
     return ruta
-
 
 def construir_config(args: argparse.Namespace) -> Config:
     """Combina argumentos + .env + valores por defecto y valida todo."""
@@ -198,11 +186,7 @@ def construir_config(args: argparse.Namespace) -> Config:
     excluir = args.excluir if args.excluir is not None else leer_lista_env("BACKUP_EXCLUIR")
     return Config(origenes, destino, resolver_mantener(args.mantener),
                   excluir, formato, prefijo, ruta_log)
-
-
-# ---------------------------------------------------------------------------
 # Recorrido de archivos y exclusiones
-# ---------------------------------------------------------------------------
 def esta_excluido(ruta_relativa: Path, patrones: list[str]) -> bool:
     """True si la ruta coincide con algún patrón.
 
@@ -218,11 +202,9 @@ def esta_excluido(ruta_relativa: Path, patrones: list[str]) -> bool:
             return True
     return False
 
-
 def _error_de_listado(error: OSError) -> None:
     """os.walk ignora en silencio las carpetas ilegibles; aquí lo convertimos en fallo."""
     raise BackupError(f"No se puede leer: {error.filename} ({error.strerror})")
-
 
 def recopilar_archivos(origen: Path, patrones: list[str]) -> list[tuple[Path, Path]]:
     """Devuelve [(ruta_real, ruta_dentro_del_archivo)] de los archivos a respaldar."""
@@ -230,7 +212,6 @@ def recopilar_archivos(origen: Path, patrones: list[str]) -> list[tuple[Path, Pa
     base = origen.name or "raiz"
     for raiz, carpetas, archivos in os.walk(origen, onerror=_error_de_listado):
         raiz_path = Path(raiz)
-        # Modificar 'carpetas' en el sitio hace que os.walk NO entre en las excluidas.
         carpetas[:] = sorted(c for c in carpetas
                              if not esta_excluido((raiz_path / c).relative_to(origen), patrones))
         for nombre in sorted(archivos):
@@ -244,7 +225,6 @@ def recopilar_archivos(origen: Path, patrones: list[str]) -> list[tuple[Path, Pa
             resultado.append((ruta, Path(base) / relativa))
     return resultado
 
-
 def recopilar_todo(origenes: list[Path], patrones: list[str]) -> list[tuple[Path, Path]]:
     """Junta los archivos de todos los orígenes."""
     todos = []
@@ -253,14 +233,9 @@ def recopilar_todo(origenes: list[Path], patrones: list[str]) -> list[tuple[Path
         log.info("Origen %s: %d archivos", origen, len(encontrados))
         todos.extend(encontrados)
     return todos
-
-
-# ---------------------------------------------------------------------------
 # Espacio y errores de E/S
-# ---------------------------------------------------------------------------
 def comprobar_espacio(destino: Path, archivos: list[tuple[Path, Path]]) -> None:
     """Falla pronto si el destino no tiene espacio para el peor caso.
-
     No se puede saber cuánto comprimirá antes de comprimir, así que suponemos
     'sin compresión' (+5 %). Es conservador: puede rechazar un backup que sí
     cabría. La segunda red de seguridad es capturar ENOSPC al escribir.
@@ -277,7 +252,6 @@ def comprobar_espacio(destino: Path, archivos: list[tuple[Path, Path]]) -> None:
             f"Espacio insuficiente en {destino}: se necesitan hasta "
             f"{formatear_tamano(necesario)} y hay {formatear_tamano(libre)} libres.")
 
-
 def traducir_oserror(error: OSError) -> BackupError:
     """Convierte errores técnicos del sistema en mensajes claros."""
     if isinstance(error, PermissionError):
@@ -286,10 +260,7 @@ def traducir_oserror(error: OSError) -> BackupError:
         return BackupError("Se agotó el espacio en disco mientras se escribía el backup.")
     return BackupError(f"Error de entrada/salida: {error}")
 
-
-# ---------------------------------------------------------------------------
 # Creación del archivo
-# ---------------------------------------------------------------------------
 def abrir_salida_segura(ruta: Path):
     """Crea el archivo con permisos 600 desde el primer byte.
 
@@ -299,7 +270,6 @@ def abrir_salida_segura(ruta: Path):
     descriptor = os.open(ruta, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     return os.fdopen(descriptor, "wb")
 
-
 def escribir_tar(salida, archivos: list[tuple[Path, Path]]) -> None:
     with tarfile.open(fileobj=salida, mode="w:gz") as tar:
         for ruta, nombre_interno in archivos:
@@ -307,13 +277,10 @@ def escribir_tar(salida, archivos: list[tuple[Path, Path]]) -> None:
 
 
 def escribir_zip(salida, archivos: list[tuple[Path, Path]]) -> None:
-    # strict_timestamps=False: sin esto, un archivo con fecha anterior a 1980
-    # haría fallar todo el zip (limitación del formato).
     with zipfile.ZipFile(salida, "w", compression=zipfile.ZIP_DEFLATED,
                          compresslevel=6, strict_timestamps=False) as zf:
         for ruta, nombre_interno in archivos:
             zf.write(ruta, arcname=nombre_interno.as_posix())
-
 
 def escribir_archivo(ruta: Path, formato: str, archivos: list[tuple[Path, Path]]) -> None:
     log.info("Creando %s (%d archivos)...", ruta.name, len(archivos))
@@ -322,11 +289,7 @@ def escribir_archivo(ruta: Path, formato: str, archivos: list[tuple[Path, Path]]
             escribir_zip(salida, archivos)
         else:
             escribir_tar(salida, archivos)
-
-
-# ---------------------------------------------------------------------------
 # Verificación de integridad
-# ---------------------------------------------------------------------------
 def leer_tar_completo(ruta: Path) -> int:
     """Lee cada archivo del tar.gz hasta el final (así se comprueban los CRC)."""
     contados = 0
@@ -339,7 +302,6 @@ def leer_tar_completo(ruta: Path) -> int:
                 contados += 1
     return contados
 
-
 def leer_zip_completo(ruta: Path) -> int:
     """testzip() relee todo y comprueba el CRC de cada entrada."""
     with zipfile.ZipFile(ruta) as zf:
@@ -347,8 +309,7 @@ def leer_zip_completo(ruta: Path) -> int:
         if corrupto:
             raise BackupError(f"Entrada corrupta dentro del zip: {corrupto}")
         return sum(1 for info in zf.infolist() if not info.is_dir())
-
-
+    
 def verificar_archivo(ruta: Path, formato: str, esperados: int) -> None:
     """Comprueba que el archivo se lee completo y tiene todos los archivos."""
     log.info("Verificando integridad de %s...", ruta.name)
@@ -360,7 +321,6 @@ def verificar_archivo(ruta: Path, formato: str, esperados: int) -> None:
         raise BackupError(f"La verificación falló: se esperaban {esperados} archivos "
                           f"y el backup contiene {leidos}.")
 
-
 def calcular_sha256(ruta: Path) -> str:
     """Hash SHA-256 leyendo por bloques (funciona con archivos enormes)."""
     resumen = hashlib.sha256()
@@ -369,19 +329,14 @@ def calcular_sha256(ruta: Path) -> str:
             resumen.update(bloque)
     return resumen.hexdigest()
 
-
 def ruta_hash(ruta_backup: Path) -> Path:
     return ruta_backup.with_name(ruta_backup.name + ".sha256")
-
 
 def escribir_hash(ruta_backup: Path, hash_hex: str) -> None:
     # Dos espacios + nombre: formato compatible con `sha256sum -c`.
     ruta_hash(ruta_backup).write_text(f"{hash_hex}  {ruta_backup.name}\n", encoding="utf-8")
 
-
-# ---------------------------------------------------------------------------
 # Flujo principal del backup y rotación
-# ---------------------------------------------------------------------------
 def crear_backup(config: Config) -> Path:
     """Crea, verifica y publica el backup. Devuelve la ruta final."""
     archivos = recopilar_todo(config.origenes, config.excluir)
@@ -412,10 +367,8 @@ def crear_backup(config: Config) -> Path:
              final.name, formatear_tamano(final.stat().st_size), resumen)
     return final
 
-
 def listar_backups(destino: Path, prefijo: str) -> list[Path]:
     """Backups de este prefijo, del más viejo al más nuevo.
-
     El patrón es estricto a propósito: la rotación NUNCA debe borrar un archivo
     que no haya creado este script (fotos, otros backups, el propio log...).
     """
@@ -423,7 +376,6 @@ def listar_backups(destino: Path, prefijo: str) -> list[Path]:
         rf"{re.escape(prefijo)}_\d{{4}}-\d{{2}}-\d{{2}}_\d{{2}}-\d{{2}}-\d{{2}}\.(?:tar\.gz|zip)")
     encontrados = [p for p in destino.iterdir() if p.is_file() and patron.fullmatch(p.name)]
     return sorted(encontrados, key=lambda p: p.name)  # la fecha en el nombre ordena sola
-
 
 def rotar(destino: Path, prefijo: str, mantener: int) -> None:
     """Borra los backups más viejos y deja solo los últimos 'mantener'."""
@@ -439,21 +391,14 @@ def rotar(destino: Path, prefijo: str, mantener: int) -> None:
         except OSError as error:
             raise BackupError(f"El backup se creó bien, pero no se pudo borrar "
                               f"{viejo.name}: {error.strerror}") from error
-
-
-# ---------------------------------------------------------------------------
 # Logging
-# ---------------------------------------------------------------------------
 FORMATO_LOG = logging.Formatter("%(asctime)s [%(levelname)s] %(message)s")
-
-
 def configurar_log_consola() -> None:
     """Primero solo consola: así los errores de validación también se ven."""
     log.setLevel(logging.INFO)
     manejador = logging.StreamHandler()
     manejador.setFormatter(FORMATO_LOG)
     log.addHandler(manejador)
-
 
 def agregar_log_archivo(ruta: Path) -> None:
     """Añade el archivo de log (con rotación propia: 1 MB x 3 copias)."""
@@ -464,11 +409,7 @@ def agregar_log_archivo(ruta: Path) -> None:
         raise BackupError(f"No se puede escribir el log en {ruta}: {error.strerror}")
     manejador.setFormatter(FORMATO_LOG)
     log.addHandler(manejador)
-
-
-# ---------------------------------------------------------------------------
 # Punto de entrada
-# ---------------------------------------------------------------------------
 def main(argv: list[str] | None = None) -> int:
     # Cargamos el .env que está junto al script, sin depender de dónde se ejecute
     # (importante en cron, cuyo directorio de trabajo es otro).
@@ -490,7 +431,6 @@ def main(argv: list[str] | None = None) -> int:
         log.exception("Error inesperado")
         return 1
     return 0
-
 
 if __name__ == "__main__":
     sys.exit(main())
